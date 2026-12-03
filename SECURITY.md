@@ -1,18 +1,25 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-Only the latest version of **Route Resilience** is currently supported with security updates.
+This is a demo project; only the current `main` branch is maintained.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
-| < 1.0   | :x:                |
+## Reporting a vulnerability
 
-## Reporting a Vulnerability
+Do not open a public issue for security problems. Use GitHub's private vulnerability reporting:
+open the repository's **Security** tab and choose **Report a vulnerability**. If that channel is
+unavailable, contact the maintainer through their GitHub profile.
 
-We take the security of our GIS and AI pipelines seriously. If you find any vulnerabilities, please do not disclose them publicly via GitHub issues. Instead, report them directly to:
+Please include reproduction steps and the affected route or component. Reports are acknowledged as
+soon as possible; there is no formal SLA.
 
-*   **Email**: [piyush.rai.placeholder@gmail.com]
+## Scope and known posture
 
-We will acknowledge receipt of your report within 48 hours and work with you to analyze and patch the issue promptly. Thank you for helping keep Route Resilience secure!
+- The app has no authentication, database, or file storage, and stores no user data.
+- The API routes are mock handlers. They validate request bodies with Zod but perform no privileged
+  work.
+- No secrets, tokens, or credentials are committed. There are no environment variables in use.
+- Security headers (`nosniff`, `DENY` framing, referrer policy, permissions policy) are set in
+  `next.config.ts`. A Content-Security-Policy is not yet configured.
+- Dependencies should be reviewed with `npm audit`; advisories in build-time tooling are tracked but
+  may not have a non-breaking upgrade available.

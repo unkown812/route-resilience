@@ -1,101 +1,163 @@
 "use client";
 
-import React, { useState } from "react";
-import { Bell, Search, Globe, Shield, CheckCircle2, AlertCircle } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Bell, Route } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
+
+const pageLabels: Record<string, string> = {
+  "/": "Dashboard",
+  "/extraction": "Road extraction",
+  "/graph": "Network healing",
+  "/simulation": "Disaster simulation",
+  "/reports": "Reports",
+};
 
 export default function Navbar() {
   const { notifications, markNotificationsRead } = useAppStore();
   const [showNotifications, setShowNotifications] = useState(false);
+  const notificationButtonRef = useRef<HTMLButtonElement>(null);
+  const notificationPanelRef = useRef<HTMLDivElement>(null);
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const pathname = usePathname();
+  const pageLabel = pageLabels[pathname] ?? "Workspace";
+
+  useEffect(() => {
+    if (!showNotifications) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+
+      if (
+        notificationPanelRef.current?.contains(target) ||
+        notificationButtonRef.current?.contains(target)
+      ) {
+        return;
+      }
+
+      setShowNotifications(false);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setShowNotifications(false);
+      notificationButtonRef.current?.focus();
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showNotifications]);
 
   return (
-    <header className="h-16 border-b border-border bg-white flex items-center justify-between px-6 z-40 select-none shadow-sm shrink-0">
-      {/* Brand Logo & Name */}
-      <div className="flex items-center gap-3">
-        <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-md shadow-primary/20">
-          <Globe className="w-5 h-5 animate-pulse" />
-        </div>
-        <div className="flex flex-col">
-          <Link href="/" className="font-heading font-semibold text-[17px] leading-tight text-text tracking-wide hover:text-primary transition-colors">
-            Route Resilience
-          </Link>
-          <span className="text-[10px] text-muted font-numbers tracking-widest uppercase">
-            AI-GIS PLATFORM (PS-10)
+    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-4 select-none sm:px-6 print:hidden">
+      <div className="flex min-w-0 items-center gap-3">
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
+          aria-label="Route Resilience home"
+        >
+          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-on-primary">
+            <Route className="h-4 w-4" aria-hidden="true" />
           </span>
-        </div>
+          <span className="flex flex-col leading-none">
+            <span className="text-[14px] font-semibold tracking-tight text-foreground">
+              Route Resilience
+            </span>
+            <span className="mt-1 hidden text-[11px] text-muted sm:block">
+              Geospatial operations
+            </span>
+          </span>
+        </Link>
+
+        <span className="hidden h-5 w-px bg-border lg:block" aria-hidden="true" />
+        <nav aria-label="Breadcrumb" className="hidden min-w-0 lg:block">
+          <ol className="flex items-center gap-2 text-[12px]">
+            <li className="text-muted">Workspace</li>
+            <li className="text-border-strong" aria-hidden="true">
+              /
+            </li>
+            <li className="truncate font-medium text-foreground" aria-current="page">
+              {pageLabel}
+            </li>
+          </ol>
+        </nav>
       </div>
 
-      {/* Global Search Bar */}
-      <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-background border border-border rounded-xl w-96 hover:border-primary/50 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10">
-        <Search className="w-4 h-4 text-muted shrink-0" />
-        <input
-          id="global-search"
-          type="text"
-          placeholder="Search coordinates, segments, datasets..."
-          className="bg-transparent text-xs text-text placeholder-muted w-full focus:outline-none font-body"
-        />
-        <span className="text-[9px] font-numbers bg-border text-muted px-1.5 py-0.5 rounded uppercase">
-          Ctrl + K
+      <div className="flex items-center gap-2 sm:gap-3">
+        <span className="hidden items-center gap-1.5 rounded-sm border border-border bg-surface-subtle px-2 py-1 text-[11px] font-medium text-muted md:inline-flex">
+          <span className="status-dot bg-warning" aria-hidden="true" />
+          Demo data
         </span>
-      </div>
 
-      {/* Action Items */}
-      <div className="flex items-center gap-4">
-        {/* Status Indicators */}
-        <div className="hidden lg:flex items-center gap-4 text-xs font-medium mr-4 border-r border-border pr-4">
-          <div className="flex items-center gap-1.5 text-success">
-            <CheckCircle2 className="w-4 h-4" />
-            <span>AI Core Active</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-primary">
-            <Shield className="w-4 h-4" />
-            <span>GIS Engine Ready</span>
-          </div>
-        </div>
-
-        {/* Notifications */}
         <div className="relative">
           <button
             id="notification-bell"
+            ref={notificationButtonRef}
+            type="button"
+            aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
+            aria-expanded={showNotifications}
+            aria-haspopup="true"
+            aria-controls="notification-panel"
             onClick={() => {
-              setShowNotifications(!showNotifications);
-              if (!showNotifications) markNotificationsRead();
+              setShowNotifications((open) => !open);
             }}
-            className="relative p-2 text-muted hover:text-text hover:bg-background rounded-xl border border-transparent hover:border-border transition-all"
+            className="relative flex h-8 w-8 items-center justify-center rounded-md border border-transparent text-muted transition-colors hover:border-border hover:bg-surface-subtle hover:text-foreground"
           >
-            <Bell className="w-5 h-5" />
+            <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-danger rounded-full ring-2 ring-white animate-bounce" />
+              <span
+                className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-danger ring-2 ring-surface"
+                aria-hidden="true"
+              />
             )}
           </button>
 
           {showNotifications && (
-            <div className="absolute right-0 mt-3 w-80 bg-white border border-border rounded-2xl shadow-xl py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
-              <div className="flex items-center justify-between px-4 pb-2 border-b border-border">
-                <span className="font-heading font-semibold text-xs text-text">Notifications</span>
-                {unreadCount > 0 && (
-                  <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-semibold">
-                    {unreadCount} new
-                  </span>
+            <div
+              id="notification-panel"
+              ref={notificationPanelRef}
+              role="region"
+              aria-label="Notifications"
+              className="absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-border-strong bg-surface"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+                <span className="text-[12px] font-semibold text-foreground">Notifications</span>
+                {unreadCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => markNotificationsRead()}
+                    className="text-[11px] font-medium text-primary hover:text-primary-hover"
+                  >
+                    Mark all read
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-muted">All read</span>
                 )}
               </div>
-              <div className="max-h-60 overflow-y-auto mt-2">
+              <div className="max-h-64 overflow-y-auto">
                 {notifications.length === 0 ? (
-                  <div className="text-center py-6 text-xs text-muted">No notifications</div>
+                  <p className="px-3 py-6 text-center text-[12px] text-muted">No notifications</p>
                 ) : (
                   notifications.map((item) => (
                     <div
                       key={item.id}
-                      className={`flex gap-3 px-4 py-2.5 hover:bg-background transition-colors border-b border-border/50 last:border-0 ${
-                        !item.read ? "bg-primary/5" : ""
-                      }`}
+                      className="flex gap-2.5 border-b border-border/70 px-3 py-2.5 last:border-0 hover:bg-surface-subtle"
                     >
-                      <AlertCircle className={`w-4 h-4 mt-0.5 shrink-0 ${!item.read ? "text-primary" : "text-muted"}`} />
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-xs text-text font-body leading-normal">{item.text}</span>
-                        <span className="text-[10px] text-muted font-numbers">{item.time}</span>
+                      <span
+                        className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                          item.read ? "bg-border-strong" : "bg-primary"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[12px] leading-4 text-foreground">{item.text}</p>
+                        <p className="mt-1 font-mono text-[10px] text-muted">{item.time}</p>
                       </div>
                     </div>
                   ))
@@ -105,15 +167,16 @@ export default function Navbar() {
           )}
         </div>
 
-        {/* User Profile */}
-        <div className="flex items-center gap-3 border-l border-border pl-4">
-          <div className="w-8 h-8 rounded-full bg-accent text-white flex items-center justify-center font-heading font-semibold text-xs shadow">
+        <span className="hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
+
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface-subtle font-mono text-[11px] font-semibold text-foreground">
             AB
-          </div>
-          <div className="hidden sm:flex flex-col">
-            <span className="text-xs font-semibold text-text leading-tight">Admin Bharat</span>
-            <span className="text-[10px] text-muted">Hackathon Comm</span>
-          </div>
+          </span>
+          <span className="hidden flex-col leading-none sm:flex">
+            <span className="text-[12px] font-medium text-foreground">A. Bharat</span>
+            <span className="mt-1 text-[10px] text-muted">Analyst</span>
+          </span>
         </div>
       </div>
     </header>

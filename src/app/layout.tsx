@@ -1,29 +1,26 @@
 import type { Metadata } from "next";
-import { Poppins, Inter, JetBrains_Mono } from "next/font/google";
+import { Fira_Sans, Fira_Code } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/layout/Navbar";
 import Sidebar from "@/components/layout/Sidebar";
 import StatusBar from "@/components/layout/StatusBar";
 
-const poppins = Poppins({
-  weight: ["300", "400", "500", "600", "700", "800"],
-  variable: "--font-poppins",
+const firaSans = Fira_Sans({
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-fira-sans",
   subsets: ["latin"],
 });
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
+const firaCode = Fira_Code({
+  weight: ["400", "500", "600"],
+  variable: "--font-fira-code",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Route Resilience | AI-Powered GIS Platform",
-  description: "Advanced geospatial intelligence dashboard for road network extraction, graph theory-based reconstruction, bottleneck analysis, and disaster resilience simulation.",
+  title: "Route Resilience | Geospatial Operations",
+  description:
+    "Road network extraction, topology healing, and disaster resilience analysis for urban infrastructure.",
 };
 
 export default function RootLayout({
@@ -34,23 +31,26 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full">
       <body
-        className={`${poppins.variable} ${inter.variable} ${jetbrainsMono.variable} antialiased h-full flex flex-col font-body text-foreground bg-background overflow-hidden`}
+        className={`${firaSans.variable} ${firaCode.variable} flex h-full flex-col bg-background font-sans text-foreground antialiased`}
       >
-        {/* Navbar */}
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:text-foreground focus:shadow-lg"
+        >
+          Skip to content
+        </a>
+
         <Navbar />
-        
-        {/* Main Dashboard Space */}
-        <div className="flex flex-1 overflow-hidden">
-          {/* Sidebar */}
+
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
           <Sidebar />
-          
-          {/* Workspace Content */}
-          <main className="flex-1 overflow-y-auto bg-background p-8 flex flex-col gap-8">
-            {children}
+          <main id="main" className="min-w-0 flex-1 overflow-y-auto">
+            <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
+              {children}
+            </div>
           </main>
         </div>
-        
-        {/* Status Bar */}
+
         <StatusBar />
       </body>
     </html>

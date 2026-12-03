@@ -1,49 +1,33 @@
 "use client";
 
 import React from "react";
-import { Cpu, Database, RefreshCw, Compass } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 
 export default function StatusBar() {
   const { selectedDataset } = useAppStore();
 
   return (
-    <footer className="h-8 bg-slate-900 border-t border-slate-800 text-slate-400 flex items-center justify-between px-4 text-[10px] font-numbers select-none shrink-0 z-40">
-      {/* Active Source */}
-      <div className="flex items-center gap-2">
-        <Database className="w-3.5 h-3.5 text-primary" />
-        <span>SOURCE:</span>
-        <span className="text-white font-semibold uppercase">{selectedDataset.replace(/_/g, " ")}</span>
+    <footer className="flex h-7 shrink-0 items-center justify-between gap-4 border-t border-border bg-surface px-4 font-mono text-[10px] text-muted select-none print:hidden">
+      <div className="flex min-w-0 items-center gap-3">
+        <span>EPSG:4326</span>
+        <span className="hidden h-3 w-px bg-border sm:block" aria-hidden="true" />
+        <span className="hidden truncate uppercase sm:block">
+          {selectedDataset.replace(/_/g, " ")}
+        </span>
       </div>
 
-      {/* Middle Stats - GIS Projections */}
-      <div className="hidden md:flex items-center gap-4">
-        <div className="flex items-center gap-1.5 border-r border-slate-800 pr-4">
-          <Compass className="w-3.5 h-3.5 text-accent" />
-          <span>PROJECTION:</span>
-          <span className="text-white font-semibold">EPSG:4326 (WGS 84)</span>
-        </div>
-        <div className="flex items-center gap-1.5 border-r border-slate-800 pr-4">
-          <span>CENTER:</span>
-          <span className="text-white font-semibold">19.0760° N, 72.8777° E</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span>TILES:</span>
-          <span className="text-white font-semibold">ESRI WORLD IMAGERY</span>
-        </div>
+      <div className="hidden items-center gap-3 md:flex">
+        <span>Static demo</span>
+        <span className="h-3 w-px bg-border" aria-hidden="true" />
+        <span>No live sync</span>
       </div>
 
-      {/* Status Indicators */}
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-1 border-r border-slate-800 pr-4">
-          <Cpu className="w-3.5 h-3.5 text-success" />
-          <span>LATENCY:</span>
-          <span className="text-success font-semibold">48ms</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <RefreshCw className="w-3 h-3 text-slate-500 animate-spin" style={{ animationDuration: "4s" }} />
-          <span>SYNC: OK</span>
-        </div>
+      <div className="flex items-center gap-3">
+        <span className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden="true" />
+          Mock API
+        </span>
+        <span className="hidden sm:inline">v0.1.0</span>
       </div>
     </footer>
   );

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { DisasterType, SimulationRecommendation } from "@/lib/api-schemas";
 
 export interface AnalysisRecord {
   id: string;
@@ -31,17 +32,19 @@ export interface SimulationResult {
   totalDelayPct: number;
   criticalRoadsCount: number;
   altRoutesFound: number;
+  disaster?: DisasterType;
+  intensity?: number;
+  recommendations?: SimulationRecommendation[];
 }
 
 interface AppState {
   // Datasets
   selectedDataset: string;
   setSelectedDataset: (dataset: string) => void;
-  
+
   // File Upload
-  uploadedImage: string | null;
   uploadedFileName: string | null;
-  setUploadedImage: (base64: string | null, name: string | null) => void;
+  setUploadedFileName: (name: string | null) => void;
   isUploading: boolean;
   setIsUploading: (val: boolean) => void;
 
@@ -72,18 +75,15 @@ interface AppState {
   setHasHealed: (val: boolean) => void;
 
   // Simulation State
-  selectedDisaster: "flood" | "accident" | "closure" | "construction" | null;
-  setSelectedDisaster: (disaster: "flood" | "accident" | "closure" | "construction" | null) => void;
+  selectedDisaster: DisasterType | null;
+  setSelectedDisaster: (disaster: DisasterType | null) => void;
   disasterIntensity: number; // 0 to 100
   setDisasterIntensity: (val: number) => void;
   disasterCoordinates: [number, number] | null;
-  setDisasterCoordinates: (coords: [number, number] | null) => void;
   isSimulating: boolean;
   setIsSimulating: (val: boolean) => void;
   simulationResult: SimulationResult;
   setSimulationResult: (result: SimulationResult) => void;
-  activePathId: string | null;
-  setActivePathId: (id: string | null) => void;
 
   // History & Reports
   analyses: AnalysisRecord[];
@@ -101,9 +101,9 @@ export const useAppStore = create<AppState>((set) => ({
   setSelectedDataset: (dataset) => set({ selectedDataset: dataset }),
 
   // File Upload
-  uploadedImage: null,
   uploadedFileName: null,
-  setUploadedImage: (base64, name) => set({ uploadedImage: base64, uploadedFileName: name, hasExtracted: false, hasHealed: false }),
+  setUploadedFileName: (name) =>
+    set({ uploadedFileName: name, hasExtracted: false, hasHealed: false }),
   isUploading: false,
   setIsUploading: (val) => set({ isUploading: val }),
 
@@ -151,7 +151,6 @@ export const useAppStore = create<AppState>((set) => ({
   disasterIntensity: 50,
   setDisasterIntensity: (val) => set({ disasterIntensity: val }),
   disasterCoordinates: [19.076, 72.8777], // default Mumbai coordinates
-  setDisasterCoordinates: (coords) => set({ disasterCoordinates: coords }),
   isSimulating: false,
   setIsSimulating: (val) => set({ isSimulating: val }),
   simulationResult: {
@@ -161,8 +160,6 @@ export const useAppStore = create<AppState>((set) => ({
     altRoutesFound: 3,
   },
   setSimulationResult: (result) => set({ simulationResult: result }),
-  activePathId: null,
-  setActivePathId: (id) => set({ activePathId: id }),
 
   // Mock History data
   analyses: [
@@ -207,17 +204,42 @@ export const useAppStore = create<AppState>((set) => ({
 
   // Notifications
   notifications: [
-    { id: "1", text: "New road network extracted for Mumbai Eastern Suburbs", time: "5 mins ago", read: false },
-    { id: "2", text: "Flood simulation for Sentinel-2 dataset complete", time: "1 hour ago", read: false },
-    { id: "3", text: "Graph healing completed: resolved 4 disjoint components", time: "2 hours ago", read: true },
+    {
+      id: "1",
+      text: "New road network extracted for Mumbai Eastern Suburbs",
+      time: "5 mins ago",
+      read: false,
+    },
+    {
+      id: "2",
+      text: "Flood simulation for Sentinel-2 dataset complete",
+      time: "1 hour ago",
+      read: false,
+    },
+    {
+      id: "3",
+      text: "Graph healing completed: resolved 4 disjoint components",
+      time: "2 hours ago",
+      read: true,
+    },
   ],
-  addNotification: (text) => set((state) => ({
-    notifications: [
-      { id: Date.now().toString(), text, time: "Just now", read: false },
-      ...state.notifications,
-    ]
-  })),
-  markNotificationsRead: () => set((state) => ({
-    notifications: state.notifications.map(n => ({ ...n, read: true }))
-  }))
+  addNotification: (text) =>
+    set((state) => ({
+      notifications: [
+        {
+          id:
+            typeof crypto !== "undefined" && "randomUUID" in crypto
+              ? crypto.randomUUID()
+              : `${Date.now()}-${state.notifications.length}`,
+          text,
+          time: "Just now",
+          read: false,
+        },
+        ...state.notifications,
+      ],
+    })),
+  markNotificationsRead: () =>
+    set((state) => ({
+      notifications: state.notifications.map((n) => ({ ...n, read: true })),
+    })),
 }));

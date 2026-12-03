@@ -2,98 +2,322 @@
 @import "leaflet/dist/leaflet.css";
 
 :root {
-  --background: #F8FAFC;
-  --foreground: #0F172A;
-  --primary: #2563EB;
-  --secondary: #1E40AF;
-  --accent: #0EA5E9;
-  --border: #E2E8F0;
-  --success: #22C55E;
-  --warning: #F59E0B;
-  --danger: #EF4444;
-  --text: #0F172A;
-  --muted: #64748B;
-  
-  --radius-card: 16px;
-  --radius-btn: 12px;
-  --radius-input: 12px;
+  --background: #f5f5f2;
+  --surface: #ffffff;
+  --surface-subtle: #fafaf8;
+  --foreground: #18181b;
+  --muted: #666a70;
+  --border: #e4e4df;
+  --border-strong: #c9c9c3;
+  --primary: #1d4ed8;
+  --primary-hover: #1e40af;
+  --on-primary: #ffffff;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #b91c1c;
+  --ring: #1d4ed8;
+  --rail: #141517;
+  --rail-muted: #a1a1aa;
+  --rail-active: #ffffff;
 }
 
 @theme {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
   --color-foreground: var(--foreground);
-  --color-primary: var(--primary);
-  --color-secondary: var(--secondary);
-  --color-accent: var(--accent);
+  --color-muted: var(--muted);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
-  --color-text: var(--text);
-  --color-muted: var(--muted);
-  
-  --font-heading: var(--font-poppins);
-  --font-body: var(--font-inter);
-  --font-numbers: var(--font-jetbrains-mono);
-  
-  --radius-card: var(--radius-card);
-  --radius-btn: var(--radius-btn);
-  --radius-input: var(--radius-input);
+  --color-ring: var(--ring);
+  --color-rail: var(--rail);
+  --color-rail-muted: var(--rail-muted);
+  --color-rail-active: var(--rail-active);
+
+  --font-sans: var(--font-fira-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-fira-code), ui-monospace, monospace;
+  --font-heading: var(--font-fira-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-fira-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-numbers: var(--font-fira-code), ui-monospace, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
 }
 
-body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-inter), sans-serif;
-  margin: 0;
-  padding: 0;
-  overflow-x: hidden;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-fira-sans), ui-sans-serif, system-ui, sans-serif;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: #dbeafe;
+    color: #18181b;
+  }
 }
 
-/* Custom Scrollbar for GIS Look */
+@layer components {
+  .panel {
+    @apply bg-surface border border-border rounded-lg;
+  }
+
+  .panel-head {
+    @apply flex items-center justify-between gap-3 px-4 py-3 border-b border-border;
+  }
+
+  .panel-title {
+    @apply text-[13px] font-semibold tracking-tight text-foreground;
+  }
+
+  .panel-meta {
+    @apply text-[11px] text-muted;
+  }
+
+  .field-label {
+    @apply block text-[11px] font-medium uppercase tracking-[0.08em] text-muted;
+  }
+
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger {
+    @apply inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-[13px] font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-primary text-on-primary hover:bg-primary-hover;
+  }
+
+  .btn-secondary {
+    @apply border border-border bg-surface text-foreground hover:bg-surface-subtle;
+  }
+
+  .btn-ghost {
+    @apply text-muted hover:bg-surface-subtle hover:text-foreground;
+  }
+
+  .btn-danger {
+    @apply bg-danger text-white hover:bg-[#991b1b];
+  }
+
+  .icon-btn {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-muted transition-colors duration-150 hover:bg-surface-subtle hover:text-foreground disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .input,
+  .select {
+    @apply h-9 w-full rounded-md border border-border bg-surface px-3 text-[13px] text-foreground transition-colors placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15;
+  }
+
+  .select {
+    @apply cursor-pointer pr-8;
+  }
+
+  .mono {
+    @apply font-mono tabular-nums;
+  }
+
+  .table {
+    @apply w-full border-collapse text-left text-[12px];
+  }
+
+  .table thead th {
+    @apply border-b border-border px-3 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-muted;
+  }
+
+  .table tbody td {
+    @apply border-b border-border/70 px-3 py-2.5 align-middle text-foreground;
+  }
+
+  .table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .table tbody tr {
+    @apply transition-colors hover:bg-surface-subtle;
+  }
+
+  .badge,
+  .badge-success,
+  .badge-warning,
+  .badge-danger,
+  .badge-primary {
+    @apply inline-flex items-center gap-1.5 rounded-sm border border-border bg-surface px-1.5 py-0.5 text-[11px] font-medium text-muted;
+  }
+
+  .badge-success {
+    @apply border-success/25 bg-success/5 text-success;
+  }
+
+  .badge-warning {
+    @apply border-warning/25 bg-warning/5 text-warning;
+  }
+
+  .badge-danger {
+    @apply border-danger/25 bg-danger/5 text-danger;
+  }
+
+  .badge-primary {
+    @apply border-primary/25 bg-primary/5 text-primary;
+  }
+
+  .status-dot {
+    @apply inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-current;
+  }
+
+  .range {
+    @apply h-1.5 w-full cursor-pointer appearance-none rounded-full bg-border accent-primary;
+  }
+
+  .page-title {
+    @apply text-[20px] font-semibold tracking-tight text-foreground;
+  }
+
+  .page-description {
+    @apply mt-1 text-[13px] leading-5 text-muted;
+  }
+
+  .section-rule {
+    @apply border-t border-border;
+  }
+
+  .kbd {
+    @apply rounded-sm border border-border bg-surface-subtle px-1 py-0.5 font-mono text-[10px] text-muted;
+  }
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger,
+  .input,
+  .select {
+    min-height: 44px;
+  }
+
+  .icon-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Slim, neutral scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 3px;
+  background: #d4d4ce;
+  border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--muted);
+  background: #a8a8a1;
 }
 
-/* Leaflet Overrides to blend with theme controls */
+/* Leaflet: neutral controls, no decorative chrome */
 .leaflet-container {
-  font-family: var(--font-inter), sans-serif;
-  background: #cbd5e1;
+  font-family: var(--font-fira-sans), ui-sans-serif, system-ui, sans-serif;
+  background: #d6d3cc;
 }
 
 .leaflet-bar {
   border: 1px solid var(--border) !important;
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1) !important;
-  border-radius: var(--radius-btn) !important;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06) !important;
+  border-radius: var(--radius-md) !important;
   overflow: hidden;
 }
 
 .leaflet-bar a {
   background-color: #ffffff !important;
-  color: var(--text) !important;
+  color: var(--foreground) !important;
   border-bottom: 1px solid var(--border) !important;
-  transition: all 0.2s;
+  transition: background-color 150ms;
 }
 
 .leaflet-bar a:hover {
-  background-color: var(--background) !important;
+  background-color: var(--surface-subtle) !important;
   color: var(--primary) !important;
 }
 
 .leaflet-control-attribution {
-  background: rgba(255, 255, 255, 0.8) !important;
+  background: rgba(255, 255, 255, 0.85) !important;
   color: var(--muted) !important;
   font-size: 10px !important;
-  border-top-left-radius: 4px;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  border-radius: var(--radius-md) !important;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12) !important;
+}
+
+.leaflet-popup-content {
+  margin: 10px 12px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+
+  main {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .panel {
+    border-color: #d4d4d4 !important;
+    break-inside: avoid;
+  }
 }

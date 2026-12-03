@@ -6,11 +6,15 @@ import React from "react";
 const LazyMapComponent = dynamic(() => import("./MapComponent"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full bg-slate-100 animate-pulse rounded-2xl flex flex-col items-center justify-center border border-border">
-      <div className="flex flex-col items-center gap-3">
-        <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-        <span className="text-xs font-heading font-semibold text-muted">Loading Geospatial Engine...</span>
-      </div>
+    <div
+      role="status"
+      className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-md border border-border bg-surface-subtle"
+    >
+      <span
+        className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"
+        aria-hidden="true"
+      />
+      <span className="text-[11px] text-muted">Loading map…</span>
     </div>
   ),
 });

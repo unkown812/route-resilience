@@ -1,45 +1,91 @@
-# System Architecture - Route Resilience
+# Architecture
 
-This document outlines the software design, folder structure, data flow, and components of the **Route Resilience** platform.
+Route Resilience is a client-rendered Next.js dashboard wrapped around mock HTTP endpoints. The
+architecture is deliberately small: one store, one shared network fixture, and six route handlers.
 
----
-
-## Architecture Overview
-
-Route Resilience is designed as a modular GIS platform structured for future AI model integration:
-
-```mermaid
-graph TD
-    A[Leaflet GIS Map UI] <--> B[Zustand Global State Store]
-    B <--> C[Next.js App Router Pages]
-    C <--> D[Next.js Mock API Endpoints]
-    D -.->|Future REST/WebSocket| E[FastAPI Backend - Python]
-    E -.-> F[PyTorch Segmentation Model]
-    E -.-> G[NetworkX Graph Repair]
+```
+Browser
+  └─ Next.js App Router (all pages are client components)
+       ├─ Zustand store (src/store/useAppStore.ts)
+       ├─ Leaflet map (client-only, dynamic import)
+       └─ fetch → Route Handlers (src/app/api/*)
+                     ├─ Zod validation (src/lib/api-schemas.ts)
+                     └─ Static demo payloads + src/lib/network.ts
 ```
 
-### 1. Frontend Layer
-*   **Next.js 15 (App Router)**: Single Page Layout featuring Navbar, Sidebar, Content workspace, and dynamic status syncing.
-*   **Tailwind CSS v4**: Advanced theme variables for slate/blue enterprise layout.
-*   **Zustand Store**: Centralized client-state containing active datasets, segmentation parameters, and disaster intensities.
+## Layers
 
-### 2. GIS & Mapping Layer
-*   **React Leaflet**: Wraps standard Leaflet map instances for reactive coordinate overlays.
-*   **MapLayers**: Toggles between Esri World Imagery (Satellite) and OpenStreetMap (Streets) dynamically.
-*   **Custom SVG Overlay**: Dynamically renders road polylines, alternate routes, flood radius circles, and centrality markers without webpack path resolution bugs.
+### Presentation
 
-### 3. Serverless API Layer
-*   Next.js API Routes (`/src/app/api/*`) mimic production backend microservices:
-    *   `/api/upload`: Satellite registration.
-    *   `/api/segment`: semantic road extraction details.
-    *   `/api/heal`: DSU/MST skeleton consolidations.
-    *   `/api/simulate`: Travel delay and shortest pathfinding calculations.
+- `src/app/layout.tsx` composes the shell: `Navbar`, `Sidebar`, `StatusBar`, and the page slot.
+- Pages: `/` (dashboard), `/extraction`, `/graph`, `/simulation`, `/reports`.
+- All pages use `"use client"` because they read the store and run browser interactions.
+- Shared visual classes (`.panel`, `.btn-primary`, `.table`, `.badge-*`, …) live in
+  `src/app/globals.css`. Tailwind v4 is CSS-first, so there is no `tailwind.config.*`.
 
----
+### State
 
-## Future Python AI Backend Integration
-The codebase is structured to facilitate seamless hot-swapping of Next.js mock handlers for an external FastAPI server:
+`src/store/useAppStore.ts` is the only store. It holds:
 
-1.  **FastAPI Endpoint Router**: Routes request parameters directly.
-2.  **PyTorch Model worker**: Performs semantic segmentation using a U-Net ResNet50 framework.
-3.  **NetworkX Engine**: Constructs network graph objects, calculates degree/betweenness centrality, and heals disconnected components.
+- the selected dataset and upload state,
+- extraction metrics, slider position, and overlay opacity,
+- graph metrics and healing controls,
+- the latest simulation result and hazard selection,
+- seeded analyses, notifications, and report history.
+
+State is in memory only and resets on reload. Components currently read the whole store
+(`useAppStore()` without a selector). At this size that is acceptable, but it re-renders every
+consumer on any change; selectors are the obvious next refactor.
+
+### Network fixture
+
+`src/lib/network.ts` is the single source of truth for the demo road network: 12 nodes, 11 edges
+(10 connected + 1 isolated pair), 6 critical nodes, and the baseline/alternative routes used by the
+simulation map. `src/app/api/graph/route.ts` and `src/components/maps/MapComponent.tsx` both import
+it, which removes the copy that previously drifted between the API and the map.
+
+### API
+
+- `src/lib/http.ts` parses JSON and validates it against a Zod schema. Malformed JSON and schema
+  failures both return `400` with a list of issues.
+- `src/lib/api-schemas.ts` defines the request contracts (`upload`, `heal`, `simulate`) and the
+  shared `DisasterType` / `SimulationRecommendation` types.
+- `src/app/api/*` handlers await a short delay, then return fixed payloads. `/api/report` is the only
+  handler with a dynamic value (`generatedAt`).
+
+### Mapping
+
+Leaflet touches `window` at import time, so maps are only mounted through
+`src/components/maps/MapContainer.tsx`, which uses `next/dynamic` with `ssr: false`. Never import
+`MapComponent` directly from a page or server component.
+
+The map draws polylines from the shared fixture rather than fetching GeoJSON. That keeps the demo
+instant and offline-friendly; the `/api/graph` endpoint exists for consumers that want JSON.
+
+## Request flow
+
+```
+User action
+  → component handler
+  → fetch("/api/…", { body: JSON })
+  → parseJsonBody(request, schema)
+      ├─ invalid → 400 { success: false, error, issues }
+      └─ valid   → static result
+  → Zustand update
+  → re-render (map, tables, charts)
+```
+
+## Deliberate constraints
+
+- No server state, database, auth, or file storage.
+- No real segmentation, DSU/MST, or pathfinding. The UI labels these as demo outputs.
+- No environment variables. Deployment needs no configuration.
+- No test runner beyond `node:test` over the pure `src/lib` modules; there is no DOM/component
+  testing setup.
+
+## Future backend
+
+`docs/FutureScope.md` describes the intended FastAPI + PyTorch + NetworkX backend. None of it is
+implemented, and nothing in the current code imports or expects it. The mock handlers are shaped so
+they could be replaced by real services without changing the pages, but that is a design intention,
+not a current capability.

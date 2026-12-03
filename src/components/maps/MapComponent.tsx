@@ -1,10 +1,29 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import L from "leaflet";
-import { MapContainer, TileLayer, Marker, Popup, Polyline, Circle, ZoomControl, ScaleControl, useMap } from "react-leaflet";
-import { Compass, Maximize2, Map as MapIcon, Sliders, ShieldAlert, Navigation } from "lucide-react";
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  Polyline,
+  Circle,
+  ZoomControl,
+  ScaleControl,
+  useMap,
+} from "react-leaflet";
+import { Compass, Map as MapIcon, Navigation, Ruler, ShieldAlert } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
+import {
+  alternativePath,
+  baselinePath,
+  healedNetworkEdges,
+  networkEdges,
+  networkNodes,
+  networkStats,
+  nodeCoordinates,
+} from "@/lib/network";
 
 interface MapComponentProps {
   showRoads?: boolean;
@@ -12,6 +31,53 @@ interface MapComponentProps {
   showHeatmap?: boolean;
   showAlternativeRoutes?: boolean;
   showDisconnectedRoads?: boolean;
+}
+
+interface MapEventsTrackerProps {
+  measureMode: boolean;
+  setCoords: React.Dispatch<React.SetStateAction<{ lat: number; lng: number }>>;
+  setMeasurePoints: React.Dispatch<React.SetStateAction<L.LatLng[]>>;
+  setMeasuredDistance: React.Dispatch<React.SetStateAction<number | null>>;
+}
+
+function MapEventsTracker({
+  measureMode,
+  setCoords,
+  setMeasurePoints,
+  setMeasuredDistance,
+}: MapEventsTrackerProps) {
+  const map = useMap();
+
+  useEffect(() => {
+    const onMouseMove = (e: L.LeafletMouseEvent) => {
+      setCoords({ lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6) });
+    };
+
+    const onClick = (e: L.LeafletMouseEvent) => {
+      if (!measureMode) return;
+      setMeasurePoints((prev) => {
+        const updated = [...prev, e.latlng];
+        if (updated.length > 1) {
+          let dist = 0;
+          for (let i = 0; i < updated.length - 1; i++) {
+            dist += updated[i].distanceTo(updated[i + 1]);
+          }
+          setMeasuredDistance(+(dist / 1000).toFixed(2));
+        }
+        return updated;
+      });
+    };
+
+    map.on("mousemove", onMouseMove);
+    map.on("click", onClick);
+
+    return () => {
+      map.off("mousemove", onMouseMove);
+      map.off("click", onClick);
+    };
+  }, [map, measureMode, setCoords, setMeasurePoints, setMeasuredDistance]);
+
+  return null;
 }
 
 export default function MapComponent({
@@ -22,147 +88,80 @@ export default function MapComponent({
   showDisconnectedRoads = true,
 }: MapComponentProps) {
   const { selectedDisaster, disasterIntensity, disasterCoordinates } = useAppStore();
-  const [coords, setCoords] = useState<{ lat: number; lng: number }>({ lat: 19.0760, lng: 72.8777 });
+  const [coords, setCoords] = useState<{ lat: number; lng: number }>({
+    lat: 19.076,
+    lng: 72.8777,
+  });
   const [activeLayer, setActiveLayer] = useState<"satellite" | "streets">("satellite");
   const [measureMode, setMeasureMode] = useState(false);
   const [measurePoints, setMeasurePoints] = useState<L.LatLng[]>([]);
   const [measuredDistance, setMeasuredDistance] = useState<number | null>(null);
 
-  // Nodes dataset
-  const nodes = [
-    { id: "N1", lat: 19.0760, lng: 72.8777, label: "Mumbai Central Grid", type: "intersection", critical: true },
-    { id: "N2", lat: 19.0820, lng: 72.8850, label: "Kurla Flyover Junction", type: "intersection", critical: true },
-    { id: "N3", lat: 19.0900, lng: 72.8900, label: "Ghatkopar Arterial", type: "highway", critical: true },
-    { id: "N4", lat: 19.0680, lng: 72.8700, label: "BKC Expressway Connector", type: "intersection", critical: true },
-    { id: "N5", lat: 19.0550, lng: 72.8600, label: "Bandra Ring Link", type: "highway", critical: false },
-    { id: "N6", lat: 19.0480, lng: 72.8550, label: "Worli Sealink Entry", type: "terminal", critical: true },
-    { id: "N7", lat: 19.0700, lng: 72.8980, label: "Chembur Arterial", type: "intersection", critical: false },
-    { id: "N8", lat: 19.0600, lng: 72.8880, label: "Sion Circle", type: "intersection", critical: true },
-    { id: "N9", lat: 19.0400, lng: 72.8750, label: "GTB Nagar Terminal", type: "terminal", critical: false },
-    { id: "N10", lat: 19.0850, lng: 72.8650, label: "Santa Cruz Access", type: "highway", critical: false },
-    { id: "N11", lat: 19.0950, lng: 72.8750, label: "Vikhroli East Isolated", type: "isolated", critical: false },
-    { id: "N12", lat: 19.0980, lng: 72.8820, label: "Powai Bypass Isolated", type: "isolated", critical: false },
-  ];
+  const roadEdges = networkEdges
+    .filter((edge) => !edge.isolated)
+    .map((edge) => ({
+      from: nodeCoordinates[edge.from],
+      to: nodeCoordinates[edge.to],
+      critical: edge.critical,
+    }));
 
-  // Road paths
-  const roadEdges = [
-    { from: [19.0760, 72.8777], to: [19.0820, 72.8850], name: "Kurla Link Road", critical: true },
-    { from: [19.0760, 72.8777], to: [19.0680, 72.8700], name: "BKC Road", critical: true },
-    { from: [19.0760, 72.8777], to: [19.0600, 72.8880], name: "LBS Marg Connector", critical: false },
-    { from: [19.0820, 72.8850], to: [19.0900, 72.8900], name: "Eastern Express Highway", critical: true },
-    { from: [19.0680, 72.8700], to: [19.0550, 72.8600], name: "Western Express Connector", critical: false },
-    { from: [19.0550, 72.8600], to: [19.0480, 72.8550], name: "Sealink Access Expressway", critical: true },
-    { from: [19.0700, 72.8980], to: [19.0600, 72.8880], name: "Sion-Panvel Highway", critical: false },
-    { from: [19.0600, 72.8880], to: [19.0400, 72.8750], name: "Sion Terminus Link", critical: false },
-    { from: [19.0680, 72.8700], to: [19.0850, 72.8650], name: "Santacruz-Chembur Link Road", critical: false },
-    { from: [19.0850, 72.8650], to: [19.0820, 72.8850], name: "Kalina Flyover", critical: false },
-  ];
+  const disconnectedEdges = networkEdges
+    .filter((edge) => edge.isolated)
+    .map((edge) => ({
+      from: nodeCoordinates[edge.from],
+      to: nodeCoordinates[edge.to],
+    }));
 
-  // Isolated Roads
-  const disconnectedEdges = [
-    { from: [19.0950, 72.8750], to: [19.0980, 72.8820], name: "Isolated Quarry Road" }
-  ];
+  const healedEdges = healedNetworkEdges.map((edge) => ({
+    from: nodeCoordinates[edge.from],
+    to: nodeCoordinates[edge.to],
+  }));
 
-  // Alternate route path lines (Bypassing Kurla/Sion flood zone)
-  const baselinePath = [
-    [19.0480, 72.8550],
-    [19.0550, 72.8600],
-    [19.0680, 72.8700],
-    [19.0760, 72.8777],
-    [19.0820, 72.8850],
-    [19.0900, 72.8900]
-  ];
-
-  const alternativePath = [
-    [19.0480, 72.8550],
-    [19.0550, 72.8600],
-    [19.0680, 72.8700],
-    [19.0850, 72.8650],
-    [19.0950, 72.8750],
-    [19.0980, 72.8820],
-    [19.0900, 72.8900]
-  ];
-
-  // Healed links (Rendered as orange dotted lines)
-  const healedEdges = [
-    { from: [19.0850, 72.8650], to: [19.0950, 72.8750], name: "AI Healed Link A" },
-    { from: [19.0820, 72.8850], to: [19.0980, 72.8820], name: "AI Healed Link B" }
-  ];
-
-  // Custom marker generator using L.divIcon
   const createMarkerIcon = (type: string, isCritical: boolean) => {
-    let color = "bg-primary border-white";
-    let pulse = "";
-    
-    if (type === "isolated") {
-      color = "bg-slate-400 border-slate-600";
-    } else if (isCritical) {
-      color = "bg-danger border-white";
-      pulse = "animate-ping opacity-75 absolute inline-flex h-full w-full rounded-full bg-danger";
-    }
+    const fill = type === "isolated" ? "bg-[#71717a]" : isCritical ? "bg-danger" : "bg-primary";
+    const halo =
+      type === "isolated" ? "bg-[#71717a]/15" : isCritical ? "bg-danger/20" : "bg-primary/15";
 
     return L.divIcon({
       html: `
-        <div class="relative flex items-center justify-center w-5 h-5">
-          ${pulse ? `<span class="${pulse}"></span>` : ""}
-          <span class="relative inline-flex rounded-full h-3.5 w-3.5 ${color} border-2 shadow-md"></span>
+        <div class="relative flex h-4 w-4 items-center justify-center">
+          <span class="absolute h-4 w-4 rounded-full ${halo}"></span>
+          <span class="relative h-2.5 w-2.5 rounded-full border-2 border-white ${fill}"></span>
         </div>
       `,
       className: "custom-leaflet-icon",
-      iconSize: [20, 20],
-      iconAnchor: [10, 10],
+      iconSize: [16, 16],
+      iconAnchor: [8, 8],
     });
   };
 
-  // Custom Map events tracker for coordinates on hover
-  const MapEventsTracker = () => {
-    const map = useMap();
-    useEffect(() => {
-      const onMouseMove = (e: L.LeafletMouseEvent) => {
-        setCoords({ lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6) });
-      };
-
-      const onClick = (e: L.LeafletMouseEvent) => {
-        if (measureMode) {
-          setMeasurePoints((prev) => {
-            const updated = [...prev, e.latlng];
-            if (updated.length > 1) {
-              let dist = 0;
-              for (let i = 0; i < updated.length - 1; i++) {
-                dist += updated[i].distanceTo(updated[i + 1]);
-              }
-              setMeasuredDistance(+(dist / 1000).toFixed(2)); // in km
-            }
-            return updated;
-          });
-        }
-      };
-
-      map.on("mousemove", onMouseMove);
-      map.on("click", onClick);
-
-      return () => {
-        map.off("mousemove", onMouseMove);
-        map.off("click", onClick);
-      };
-    }, [map]);
-
-    return null;
-  };
-
   return (
-    <div className="relative w-full h-full rounded-2xl overflow-hidden border border-border bg-slate-100 flex flex-col shadow-sm">
-      {/* Interactive Map */}
-      <div className="flex-1 w-full relative">
+    <div
+      role="region"
+      aria-label="Road network map of the Mumbai Metropolitan Region"
+      className="relative flex h-full w-full flex-col overflow-hidden rounded-md border border-border bg-[#d6d3cc]"
+    >
+      <p className="sr-only">
+        Map showing {networkStats.nodeCount} road nodes and {networkStats.linkCount} links.{" "}
+        {networkStats.criticalNodeCount} nodes are critical bottlenecks, and{" "}
+        {networkStats.isolatedComponentCount} components are isolated. Use the layer and measure
+        controls to inspect the network.
+      </p>
+
+      <div className="relative w-full flex-1">
         <MapContainer
-          center={[19.0760, 72.8777]}
+          center={[19.076, 72.8777]}
           zoom={13}
           zoomControl={false}
-          className="w-full h-full"
+          className="h-full w-full"
         >
-          <MapEventsTracker />
+          <MapEventsTracker
+            measureMode={measureMode}
+            setCoords={setCoords}
+            setMeasurePoints={setMeasurePoints}
+            setMeasuredDistance={setMeasuredDistance}
+          />
 
-          {/* Layer switcher logic */}
           {activeLayer === "satellite" ? (
             <TileLayer
               attribution="Esri World Imagery"
@@ -175,78 +174,67 @@ export default function MapComponent({
             />
           )}
 
-          {/* Render regular roads */}
           {showRoads &&
             roadEdges.map((edge, index) => (
               <Polyline
                 key={index}
                 positions={[edge.from as [number, number], edge.to as [number, number]]}
                 pathOptions={{
-                  color: edge.critical ? "#3b82f6" : "#475569",
-                  weight: edge.critical ? 4.5 : 3,
-                  opacity: 0.8,
+                  color: edge.critical ? "#1d4ed8" : "#52525b",
+                  weight: edge.critical ? 4 : 2.5,
+                  opacity: 0.9,
                 }}
               />
             ))}
 
-          {/* Render Disconnected/Isolated segments */}
           {showDisconnectedRoads &&
             disconnectedEdges.map((edge, index) => (
               <Polyline
                 key={index}
                 positions={[edge.from as [number, number], edge.to as [number, number]]}
                 pathOptions={{
-                  color: "#e2e8f0",
-                  weight: 3.5,
-                  dashArray: "6,6",
+                  color: "#71717a",
+                  weight: 3,
+                  dashArray: "5,5",
                   opacity: 0.9,
                 }}
               />
             ))}
 
-          {/* Render Healed Segments */}
           {showDisconnectedRoads &&
             healedEdges.map((edge, index) => (
               <Polyline
                 key={index}
                 positions={[edge.from as [number, number], edge.to as [number, number]]}
                 pathOptions={{
-                  color: "#f97316", // orange
-                  weight: 4,
-                  dashArray: "5, 5",
-                  opacity: 0.9,
+                  color: "#b45309",
+                  weight: 3.5,
+                  dashArray: "4,4",
+                  opacity: 0.95,
                 }}
               />
             ))}
 
-          {/* Render Alternative & Baseline routes (Simulation) */}
           {showAlternativeRoutes && selectedDisaster && (
             <>
-              {/* Baseline Path - red dashed indicating blockage */}
               <Polyline
                 positions={baselinePath as [number, number][]}
                 pathOptions={{
-                  color: "#ef4444",
-                  weight: 5,
-                  opacity: 0.7,
-                  dashArray: "8, 8",
+                  color: "#b91c1c",
+                  weight: 4,
+                  opacity: 0.65,
+                  dashArray: "7,6",
                 }}
               />
-              {/* Alternative route - thick success green line */}
               <Polyline
                 positions={alternativePath as [number, number][]}
-                pathOptions={{
-                  color: "#22c55e",
-                  weight: 6,
-                  opacity: 0.9,
-                }}
+                pathOptions={{ color: "#15803d", weight: 5, opacity: 0.9 }}
               />
             </>
           )}
 
-          {/* Render heatmap representation if active */}
           {showHeatmap &&
-            nodes
+            networkNodes
               .filter((n) => n.critical)
               .map((node, index) => (
                 <Circle
@@ -254,56 +242,65 @@ export default function MapComponent({
                   center={[node.lat, node.lng]}
                   radius={500}
                   pathOptions={{
-                    fillColor: "#ef4444",
-                    fillOpacity: 0.25,
+                    fillColor: "#b91c1c",
+                    fillOpacity: 0.16,
                     color: "transparent",
                   }}
                 />
               ))}
 
-          {/* Render disaster area circle */}
           {selectedDisaster && disasterCoordinates && (
             <Circle
               center={disasterCoordinates}
-              radius={disasterIntensity * 10} // dynamic radius
+              radius={disasterIntensity * 10}
               pathOptions={{
-                fillColor: "#ef4444",
-                fillOpacity: 0.35,
-                color: "#ef4444",
+                fillColor: "#b91c1c",
+                fillOpacity: 0.22,
+                color: "#b91c1c",
                 weight: 1.5,
                 dashArray: "4,4",
               }}
             />
           )}
 
-          {/* Render critical & non-critical nodes */}
           {showCriticalNodes &&
-            nodes.map((node) => (
+            networkNodes.map((node) => (
               <Marker
                 key={node.id}
                 position={[node.lat, node.lng]}
                 icon={createMarkerIcon(node.type, node.critical)}
+                bubblingMouseEvents={false}
               >
                 <Popup className="custom-popup">
-                  <div className="p-2 select-none">
-                    <span className="font-heading font-bold text-xs text-text block mb-1">{node.label}</span>
-                    <div className="flex flex-col gap-0.5 text-[10px] text-muted font-numbers">
-                      <span>ID: {node.id}</span>
-                      <span>Type: <span className="capitalize">{node.type}</span></span>
-                      <span>Coordinates: {node.lat.toFixed(4)}, {node.lng.toFixed(4)}</span>
-                      {node.critical && (
-                        <span className="text-danger font-semibold flex items-center gap-1 mt-1">
-                          <ShieldAlert className="w-3.5 h-3.5" />
-                          High Centrality Bottleneck
-                        </span>
-                      )}
-                    </div>
+                  <div className="min-w-44 select-none p-0.5">
+                    <p className="mb-1 text-[12px] font-semibold text-foreground">{node.label}</p>
+                    <dl className="flex flex-col gap-0.5 font-mono text-[10px] text-muted">
+                      <div className="flex justify-between gap-3">
+                        <dt>ID</dt>
+                        <dd className="text-foreground">{node.id}</dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt>Type</dt>
+                        <dd className="capitalize text-foreground">{node.type}</dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt>Coords</dt>
+                        <dd className="text-foreground">
+                          {node.lat.toFixed(4)}, {node.lng.toFixed(4)}
+                        </dd>
+                      </div>
+                    </dl>
+                    {node.critical && (
+                      <p className="mt-1.5 flex items-center gap-1 border-t border-border pt-1.5 text-[10px] font-medium text-danger">
+                        <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+                        Critical bottleneck
+                      </p>
+                    )}
                   </div>
                 </Popup>
               </Marker>
             ))}
 
-          {/* Measure Points Renderer */}
           {measureMode && measurePoints.length > 0 && (
             <>
               {measurePoints.map((pt, i) => (
@@ -311,81 +308,96 @@ export default function MapComponent({
                   key={i}
                   center={pt}
                   radius={10}
-                  pathOptions={{ color: "#2563eb", fillColor: "#2563eb", fillOpacity: 1 }}
+                  pathOptions={{ color: "#1d4ed8", fillColor: "#1d4ed8", fillOpacity: 1 }}
                 />
               ))}
               {measurePoints.length > 1 && (
                 <Polyline
                   positions={measurePoints}
-                  pathOptions={{ color: "#2563eb", weight: 3, dashArray: "4,4" }}
+                  pathOptions={{ color: "#1d4ed8", weight: 2.5, dashArray: "4,4" }}
                 />
               )}
             </>
           )}
 
-          {/* standard leaflet components */}
           <ZoomControl position="topleft" />
           <ScaleControl position="bottomleft" />
         </MapContainer>
 
-        {/* Overlay Controls */}
-        <div className="absolute top-4 right-4 flex flex-col gap-2 z-[1000] select-none">
-          {/* Layer switcher */}
-          <div className="flex bg-white rounded-xl shadow-lg border border-border p-1">
+        <div className="absolute right-3 top-3 z-[1000] flex flex-col items-end gap-2 select-none">
+          <div
+            className="flex rounded-md border border-border bg-surface p-0.5"
+            role="group"
+            aria-label="Base layer"
+          >
             <button
+              type="button"
+              aria-pressed={activeLayer === "satellite"}
               onClick={() => setActiveLayer("satellite")}
-              className={`p-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                activeLayer === "satellite" ? "bg-primary text-white" : "text-muted hover:bg-slate-50"
+              className={`flex h-7 items-center gap-1.5 rounded-sm px-2 text-[11px] font-medium transition-colors ${
+                activeLayer === "satellite"
+                  ? "bg-primary text-on-primary"
+                  : "text-muted hover:bg-surface-subtle hover:text-foreground"
               }`}
             >
-              <MapIcon className="w-3.5 h-3.5" />
-              <span>Satellite</span>
+              <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              Satellite
             </button>
             <button
+              type="button"
+              aria-pressed={activeLayer === "streets"}
               onClick={() => setActiveLayer("streets")}
-              className={`p-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                activeLayer === "streets" ? "bg-primary text-white" : "text-muted hover:bg-slate-50"
+              className={`flex h-7 items-center gap-1.5 rounded-sm px-2 text-[11px] font-medium transition-colors ${
+                activeLayer === "streets"
+                  ? "bg-primary text-on-primary"
+                  : "text-muted hover:bg-surface-subtle hover:text-foreground"
               }`}
             >
-              <Navigation className="w-3.5 h-3.5" />
-              <span>Streets</span>
+              <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
+              Streets
             </button>
           </div>
 
-          {/* Measure Tool */}
           <button
+            type="button"
+            aria-pressed={measureMode}
             onClick={() => {
-              setMeasureMode(!measureMode);
+              setMeasureMode((on) => !on);
               if (measureMode) {
                 setMeasurePoints([]);
                 setMeasuredDistance(null);
               }
             }}
-            className={`p-2.5 bg-white rounded-xl shadow-lg border border-border font-semibold text-xs flex items-center justify-center gap-2 hover:bg-slate-50 transition-all ${
-              measureMode ? "border-primary text-primary" : "text-text"
+            className={`flex h-8 items-center gap-1.5 rounded-md border bg-surface px-2.5 text-[11px] font-medium transition-colors ${
+              measureMode
+                ? "border-primary text-primary"
+                : "border-border text-foreground hover:bg-surface-subtle"
             }`}
           >
-            <Sliders className="w-4 h-4" />
-            <span>{measureMode ? "Cancel Measure" : "Measure Distance"}</span>
+            <Ruler className="h-3.5 w-3.5" aria-hidden="true" />
+            {measureMode ? "Cancel measure" : "Measure"}
           </button>
 
           {measureMode && measuredDistance !== null && (
-            <div className="bg-slate-900/90 text-white rounded-xl p-3 shadow-lg border border-slate-700 text-xs font-numbers flex flex-col gap-0.5 max-w-xs">
-              <span className="text-[10px] text-slate-400">MEASURED DISTANCE</span>
-              <span className="text-sm font-bold text-accent">{measuredDistance} km</span>
-              <span className="text-[9px] text-slate-500">Click points on map to accumulate distance</span>
+            <div className="max-w-52 rounded-md border border-white/10 bg-rail p-2.5 font-mono text-[11px] text-white">
+              <p className="text-[10px] uppercase tracking-[0.1em] text-rail-muted">
+                Measured distance
+              </p>
+              <p className="mt-0.5 text-[13px] font-semibold">{measuredDistance} km</p>
+              <p className="mt-1 text-[10px] leading-4 text-rail-muted">
+                Click the map to add points
+              </p>
             </div>
           )}
         </div>
 
-        {/* Live Coordinates display overlay */}
-        <div className="absolute bottom-4 right-4 bg-slate-950/80 backdrop-blur text-white px-3 py-1.5 rounded-xl border border-slate-800 text-[10px] font-numbers shadow z-[1000] flex items-center gap-4">
-          <div className="flex items-center gap-1.5">
-            <Compass className="w-3.5 h-3.5 text-accent animate-spin" style={{ animationDuration: "10s" }} />
-            <span>WGS-84</span>
-          </div>
-          <span>LAT: {coords.lat.toFixed(6)}</span>
-          <span>LNG: {coords.lng.toFixed(6)}</span>
+        <div className="absolute bottom-3 right-3 z-[1000] flex items-center gap-2.5 rounded-md border border-white/10 bg-rail/95 px-2.5 py-1 font-mono text-[10px] text-white select-none">
+          <span className="flex items-center gap-1 text-rail-muted">
+            <Compass className="h-3 w-3" aria-hidden="true" />
+            WGS-84
+          </span>
+          <span>{coords.lat.toFixed(6)}</span>
+          <span>{coords.lng.toFixed(6)}</span>
         </div>
       </div>
     </div>

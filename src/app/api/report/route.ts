@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { networkStats } from "@/lib/network";
 
 export async function GET() {
   return NextResponse.json({
@@ -9,7 +10,7 @@ export async function GET() {
       location: "Mumbai Metropolitan Region",
       baselineResilience: 82.4,
       vulnerableSectors: ["Sion", "Kurla West", "Chembur Highway Segment"],
-      criticalBottlenecks: 4,
+      criticalBottlenecks: networkStats.criticalNodeCount,
     },
     graphStats: {
       totalRoadsExtractedKm: 145.2,
@@ -19,8 +20,12 @@ export async function GET() {
     disasterAnalysis: [
       { scenario: "Flood (100-year recurrence)", resilienceScore: 37.4, delayFactor: "220%" },
       { scenario: "Construction Block", resilienceScore: 71.2, delayFactor: "125%" },
-      { scenario: "Major Multi-Vehicle Accidentage", resilienceScore: 68.5, delayFactor: "140%" },
-      { scenario: "Road Closure (Protest/VIP Movement)", resilienceScore: 57.1, delayFactor: "180%" },
+      { scenario: "Major Multi-Vehicle Accident", resilienceScore: 68.5, delayFactor: "140%" },
+      {
+        scenario: "Road Closure (Protest/VIP Movement)",
+        resilienceScore: 57.1,
+        delayFactor: "180%",
+      },
     ],
     geojson: {
       type: "FeatureCollection",
@@ -28,14 +33,26 @@ export async function GET() {
         {
           type: "Feature",
           properties: { name: "Mumbai Central Grid Edge", capacity: 8000, status: "stable" },
-          geometry: { type: "LineString", coordinates: [[72.8777, 19.0760], [72.8850, 19.0820]] }
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [72.8777, 19.076],
+              [72.885, 19.082],
+            ],
+          },
         },
         {
           type: "Feature",
           properties: { name: "Kurla Flyover Segment", capacity: 5500, status: "critical" },
-          geometry: { type: "LineString", coordinates: [[72.8850, 19.0820], [72.8900, 19.0900]] }
-        }
-      ]
-    }
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [72.885, 19.082],
+              [72.89, 19.09],
+            ],
+          },
+        },
+      ],
+    },
   });
 }

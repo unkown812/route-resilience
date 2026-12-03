@@ -1,85 +1,114 @@
 import { NextResponse } from "next/server";
+import {
+  simulateRequestSchema,
+  type DisasterType,
+  type SimulationRecommendation,
+} from "@/lib/api-schemas";
+import { parseJsonBody } from "@/lib/http";
+import { alternativePath, baselinePath } from "@/lib/network";
+
+const impactFactors: Record<DisasterType, number> = {
+  flood: 0.45,
+  closure: 0.35,
+  accident: 0.2,
+  construction: 0.15,
+};
+
+const affectedEdgesByDisaster: Record<DisasterType, string[]> = {
+  flood: ["E1", "E3"],
+  closure: ["E2"],
+  accident: ["E4"],
+  construction: ["E9"],
+};
+
+const recommendationsByDisaster: Record<DisasterType, SimulationRecommendation[]> = {
+  flood: [
+    {
+      title: "Dynamic rerouting",
+      desc: "Divert light vehicular traffic from the Western Express Connector to the Kalina Flyover.",
+      priority: "high",
+    },
+    {
+      title: "Infrastructure reinforcement",
+      desc: "Place GIS-guided sandbag walls along the Kurla Flyover underpass.",
+      priority: "medium",
+    },
+    {
+      title: "Emergency evacuation corridor",
+      desc: "Reserve the healed Vikhroli-East link exclusively for disaster response teams.",
+      priority: "high",
+    },
+  ],
+  accident: [
+    {
+      title: "Incident clearance",
+      desc: "Dispatch recovery units to the Eastern Express Highway and reopen a single lane first.",
+      priority: "high",
+    },
+    {
+      title: "Traffic diversion",
+      desc: "Route inbound traffic through the Santa Cruz-Chembur Link Road until the lane reopens.",
+      priority: "medium",
+    },
+  ],
+  closure: [
+    {
+      title: "Signed detour",
+      desc: "Publish a signed detour via the BKC Road and LBS Marg Connector.",
+      priority: "high",
+    },
+    {
+      title: "Access permit review",
+      desc: "Confirm emergency and medical vehicles retain access through the closure zone.",
+      priority: "medium",
+    },
+  ],
+  construction: [
+    {
+      title: "Lane scheduling",
+      desc: "Restrict works to off-peak hours on the Santacruz-Chembur Link Road.",
+      priority: "medium",
+    },
+    {
+      title: "Capacity monitoring",
+      desc: "Track queue length at the BKC Expressway Connector and adjust signal timing.",
+      priority: "low",
+    },
+  ],
+};
 
 export async function POST(request: Request) {
-  try {
-    const body = await request.json().catch(() => ({}));
-    const disaster = body.disaster || "flood";
-    const intensity = body.intensity !== undefined ? body.intensity : 50;
+  const parsed = await parseJsonBody(request, simulateRequestSchema);
 
-    // Simulate pathfinding calculations
-    await new Promise((resolve) => setTimeout(resolve, 900));
-
-    // Calculate dynamic resilience based on intensity
-    const baseResilience = 82.4;
-    const impactFactor = disaster === "flood" ? 0.45 : disaster === "closure" ? 0.35 : disaster === "accident" ? 0.20 : 0.15;
-    const resilienceIndex = Math.max(15.0, +(baseResilience - (intensity * impactFactor)).toFixed(1));
-    const totalDelayPct = Math.round(intensity * impactFactor * 2.5);
-    const criticalRoadsCount = Math.round(intensity / 10) + 2;
-
-    // Standard baseline path (Sealink to Ghatkopar)
-    const baselinePath = [
-      [19.0480, 72.8550], // N6
-      [19.0550, 72.8600], // N5
-      [19.0680, 72.8700], // N4
-      [19.0760, 72.8777], // N1
-      [19.0820, 72.8850], // N2
-      [19.0900, 72.8900], // N3
-    ];
-
-    // Alternative path bypassing N2 & N1 (e.g. via Santa Cruz and Vikhroli)
-    const alternativePath = [
-      [19.0480, 72.8550], // N6
-      [19.0550, 72.8600], // N5
-      [19.0680, 72.8700], // N4
-      [19.0850, 72.8650], // N10
-      [19.0950, 72.8750], // N11
-      [19.0980, 72.8820], // N12
-      [19.0900, 72.8900], // N3
-    ];
-
-    const affectedEdges = disaster === "flood" 
-      ? ["E1", "E3"] 
-      : disaster === "closure" 
-      ? ["E2"] 
-      : disaster === "accident" 
-      ? ["E4"] 
-      : ["E9"];
-
-    const recommendations = [
-      {
-        title: "Dynamic Rerouting",
-        desc: "Divert light vehicular traffic from Western Express Connector to Kalina Flyover (20% travel time saved).",
-        priority: "high",
-      },
-      {
-        title: "Infrastructure Reinforcement",
-        desc: "Establish portable GIS-guided sandbag walls along the Kurla Flyover underpass.",
-        priority: "medium",
-      },
-      {
-        title: "Emergency Evacuation Corridor",
-        desc: "Reserve the healed Vikhroli-East link exclusively for disaster response teams.",
-        priority: "high",
-      }
-    ];
-
-    return NextResponse.json({
-      success: true,
-      disaster,
-      intensity,
-      result: {
-        resilienceIndex,
-        totalDelayPct,
-        criticalRoadsCount,
-        altRoutesFound: 2,
-        affectedEdges,
-        baselinePath,
-        alternativePath,
-        recommendations,
-      },
-      message: `Disaster simulation completed. Network metrics updated for intensity: ${intensity}%.`,
-    });
-  } catch (error) {
-    return NextResponse.json({ success: false, error: "Invalid simulation inputs" }, { status: 400 });
+  if (!parsed.ok) {
+    return parsed.response;
   }
+
+  const { disaster, intensity } = parsed.data;
+
+  // Simulate pathfinding calculations
+  await new Promise((resolve) => setTimeout(resolve, 900));
+
+  const baseResilience = 82.4;
+  const impactFactor = impactFactors[disaster];
+  const resilienceIndex = Math.max(15, +(baseResilience - intensity * impactFactor).toFixed(1));
+  const totalDelayPct = Math.round(intensity * impactFactor * 2.5);
+  const criticalRoadsCount = Math.round(intensity / 10) + 2;
+
+  return NextResponse.json({
+    success: true,
+    disaster,
+    intensity,
+    result: {
+      resilienceIndex,
+      totalDelayPct,
+      criticalRoadsCount,
+      altRoutesFound: 2,
+      affectedEdges: affectedEdgesByDisaster[disaster],
+      baselinePath,
+      alternativePath,
+      recommendations: recommendationsByDisaster[disaster],
+    },
+    message: `Disaster simulation completed. Network metrics updated for intensity: ${intensity}%.`,
+  });
 }
